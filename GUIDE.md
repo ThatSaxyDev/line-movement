@@ -143,14 +143,14 @@ This is the whole projection. There is no trigonometry in the code because the 4
 
 `TILE_W = 256` and `TILE_H = 128`. That is a 2:1 diamond, the common isometric ratio.
 
-| Cell | Screen | Where it appears |
-| --- | --- | --- |
-| `(0, 0)` | `(0, 0)` | top |
-| `(1, 0)` | `(128, 64)` | upper right |
-| `(2, 0)` | `(256, 128)` | right |
-| `(0, 1)` | `(-128, 64)` | upper left |
-| `(1, 1)` | `(0, 128)` | centre |
-| `(2, 2)` | `(0, 256)` | bottom |
+| Cell     | Screen       | Where it appears |
+| -------- | ------------ | ---------------- |
+| `(0, 0)` | `(0, 0)`     | top              |
+| `(1, 0)` | `(128, 64)`  | upper right      |
+| `(2, 0)` | `(256, 128)` | right            |
+| `(0, 1)` | `(-128, 64)` | upper left       |
+| `(1, 1)` | `(0, 128)`   | centre           |
+| `(2, 2)` | `(0, 256)`   | bottom           |
 
 A step along either grid axis moves `128` pixels horizontally and `64` vertically. Because both directions produce the same length, every edge in this grid has the same on-screen length, about `143` pixels. That equality is why one movement speed works for every edge.
 
@@ -449,7 +449,7 @@ The route excludes the start and includes the target. That is exactly what the m
 
 All edges cost one hop. BFS finishes every node at distance 1 before any node at distance 2, and so on. Therefore the first time it sees the target, that target must be at the smallest possible distance. Any shorter route would have been found in an earlier ring.
 
-This guarantee only holds when every edge costs the same. If edges had different lengths or travel times, BFS would minimise the number of hops, not the total cost, and Dijkstra's algorithm or A* would be the right tool.
+This guarantee only holds when every edge costs the same. If edges had different lengths or travel times, BFS would minimise the number of hops, not the total cost, and Dijkstra's algorithm or A\* would be the right tool.
 
 ### 8.6 Ties
 
@@ -473,7 +473,7 @@ With `V` nodes and `E` edges, BFS visits each node and each edge once, so it is 
 - **BFS:** queue, ring by ring. Shortest in hops when all edges cost the same.
 - **DFS:** stack, goes deep first. Finds a route, not necessarily a short one. Good for "is there any route".
 - **Best-first:** picks the node that looks closest to the goal using a guess. Often faster, but the guess can lead into dead ends and it does not guarantee the shortest route.
-- **A*:** best-first plus the cost already paid, so it stays fast and still finds the shortest route when the guess is admissible.
+- **A\*:** best-first plus the cost already paid, so it stays fast and still finds the shortest route when the guess is admissible.
 
 For this graph, BFS is the simplest correct choice. There are no weights and no coordinates needed for a heuristic.
 
@@ -516,259 +516,26 @@ Ignoring clicks during a move is a deliberate choice. The alternatives are to qu
 
 The project was run headless to catch script errors, then played for the visual and interaction checks. Headless only proves the script loads and runs; it cannot judge the picture, so the interaction list below was checked by hand.
 
-| Check | Expected result |
-| --- | --- |
-| Launch | Nine white nodes, twelve black lines, red dot on the centre node |
-| Hover a node | Pale ring appears, disappears when the pointer leaves |
-| Click an adjacent node | Dot slides directly to it in about 0.4 seconds |
-| Click node 8 from node 4 | Dot walks 4, then 5, then 8 |
-| Click node 0 from node 4 | Dot walks 4, then 3, then 0 |
-| Click a far corner | Dot passes through intermediate nodes, never cuts across |
-| Click the current node | Nothing happens |
-| Click empty space | Nothing happens |
-| Click while moving | Nothing happens, the current move finishes cleanly |
-| Rapid double click | Only one move starts |
+| Check                      | Expected result                                                       |
+| -------------------------- | --------------------------------------------------------------------- |
+| Launch                     | Nine white nodes, twelve black lines, red dot on the centre node      |
+| Hover a node               | Pale ring appears, disappears when the pointer leaves                 |
+| Click an adjacent node     | Dot slides directly to it in about 0.4 seconds                        |
+| Click node 8 from node 4   | Dot walks 4, then 5, then 8                                           |
+| Click node 0 from node 4   | Dot walks 4, then 3, then 0                                           |
+| Click a far corner         | Dot passes through intermediate nodes, never cuts across              |
+| Click the current node     | Nothing happens                                                       |
+| Click empty space          | Nothing happens                                                       |
+| Click while moving         | Nothing happens, the current move finishes cleanly                    |
+| Rapid double click         | Only one move starts                                                  |
 | Click a line between nodes | Nothing happens, because the click is more than 30 pixels from a node |
 
 Known limitation: the diamond is centred once in `_ready`. Resizing the window can shift it. A `size_changed` handler or a recentre check in `_process` would fix that.
 
----
-
-## 11. Tradeoffs and next steps
-
-- **Resize handling:** recentre on viewport size change.
-- **Weighted edges:** give each edge a cost and switch BFS to Dijkstra or A*.
-- **Adjacency list:** build neighbours once in `_ready` instead of scanning edges per lookup.
-- **Queue efficiency:** `Array.pop_front` shifts the array. For a large graph, use an index pointer over the array or a proper deque.
-- **Clicking anywhere on a line:** invert the isometric projection to turn a screen point into a cell, then snap to the nearest point on the nearest edge.
-- **Diagonal edges:** add the four corner-to-corner pairs to `EDGES`. The drawing and search need no other changes.
-- **Touch:** handle `InputEventScreenTouch` or map the click through the Input Map.
-- **Multiple dots:** move this logic into a reusable class with its own state, and let the scene own a list.
-- **Movement leftover:** when a hop ends, leftover frame time is discarded. With 0.41 second hops the effect is invisible, but a precise version would carry the remainder into the next hop.
-- **Re-routing mid-move:** allow a new click to replace the tail of the route from the next node.
-- **Camera:** a `Camera2D` would allow panning and zooming if the network grew.
-
----
-
-## 12. Interview questions and answers
-
-**Why isometric instead of top-down or 3D?**
-Isometric reads as depth with pure 2D maths. It needs no models, lighting, or camera projection, which suits a small task and keeps every screen position easy to compute and reason about.
-
-**Why one script and code drawing instead of nodes?**
-The scene is a small graph. Drawing from data keeps the graph as the single source of truth and avoids dozens of nodes that would need to stay in sync. It is also easy to change the network by editing two constants.
-
-**What does `_ready` do?**
-It runs once when the scene loads. It centres the drawing and places the dot on the starting node.
-
-**What is `delta`?**
-The time since the previous frame, in seconds. Multiplying speed by `delta` makes movement framerate independent.
-
-**How is the speed kept constant?**
-Progress is advanced by `speed * delta / edge_length`. Dividing by length turns a pixel distance into a fraction of that specific edge, so long and short edges take time proportional to their length.
-
-**Why does the dot not change `current_node` until the end?**
-Until it arrives, the dot is between nodes. Keeping `current_node` as the node it left means pathfinding always starts from a real node and the visual position is the only thing in between.
-
-**Why BFS?**
-Every edge costs one hop, so BFS guarantees the fewest hops. It is simple, exact for this graph, and needs no weights or heuristic.
-
-**Why not best-first or A*?**
-There is nothing to estimate. The graph is tiny and unweighted, so a heuristic adds complexity without improving the result. BFS already finds the shortest route.
-
-**How do you know it is the shortest route?**
-BFS explores by distance rings. The first time it reaches the target, no shorter route can exist, because all shorter distances were fully explored first.
-
-**Why did the dot take 4, 5, 8 and not 4, 7, 8?**
-Both are two hops. BFS does not define which equal route wins. The neighbour discovery order comes from the edge list, and 5 is discovered before 7, so 5 becomes the parent of 8.
-
-**What happens if two clicks arrive quickly?**
-The first starts a move and sets `is_moving`. The second is ignored by the input handler and by `move_to`, so two moves never overlap.
-
-**What happens if the target is unreachable?**
-`find_path` returns an empty list and no move starts. The current grid is fully connected, so this is a defensive path for future data.
-
-**How is a click mapped to a node?**
-The viewport position is converted to local space with `to_local`, then compared with every node's local screen position. The nearest within 30 pixels wins; otherwise the click is ignored.
-
-**Why 30 pixels?**
-It is larger than the dot radius of 16, so clicking the dot always selects its node, and small enough that clicks in the middle of long lines do not trigger a move.
-
-**What is the complexity?**
-BFS is `O(V + E)`, here at most 9 nodes and 12 edges. The nearest-node scan is `O(V)`. Both are trivial at this size.
-
-**What was the hardest part?**
-Two things: getting the click into the same coordinate space as the drawing, and chaining hops without the movement guard blocking the next hop. Both came down to ordering: convert before comparing, and clear `is_moving` before starting the next move.
-
-**What would you change with more time?**
-Recentre on resize, build an adjacency list, support weighted edges with Dijkstra or A*, allow clicks anywhere on a line by inverting the projection, and re-route mid-move.
-
-**Was AI used?**
-Yes, as a tutor and reviewer. It explained the projection, coordinates, input flow, and breadth-first search, and supplied reference implementations for the pathfinding step and the polish pass. I reviewed and tested those, and wrote the rest of the code by hand.
-
----
-
-## 13. Step log
-
-1. **Project and scene:** fresh Godot 4.7 project, `Node2D` root named `Main`, `main.tscn` set as the main scene, `main.gd` attached.
-2. **Projection and test dots:** added `TILE_W`, `TILE_H`, `isometric_grid`, and three coloured test dots. First run showed only one dot; the cause was the top-left origin, fixed by centring the node in `_ready`.
-3. **Network:** added `NODES` and `EDGES`, and drew lines then nodes.
-4. **Dot:** added `current_node` and `dot_position`, and drew a larger circle at the starting node.
-5. **Movement:** added `move_to`, the `_process` progress update, `lerp`, and the arrival commit. A scripted move proved it.
-6. **Click and path:** added `_unhandled_input`, `nearest_node`, `neighbors_of`, `find_path`, and the `path` queue. Clicks now walk the shortest route.
-7. **Polish:** added hover detection and a hover ring, then simplified to flat named colours with no shadows.
-
----
-
-## 14. AI help
+## 11. AI help
 
 AI was used as a guide on this task: explaining the isometric maths, the coordinate system, grid versus screen types, input events, and breadth-first search, and reviewing each step.
 
 AI supplied reference implementations for the pathfinding step and the visual polish pass. I read, reviewed, and tested them before using them. The rest of the code was written by hand.
 
 This guide was drafted with AI assistance from the actual working files, so the code shown here matches the project.
-
----
-
-## Appendix: the final script
-
-```gdscript
-extends Node2D
-
-const TILE_W := 256.0
-const TILE_H := 128.0
-const MOVE_SPEED := 350.0
-
-var current_node := 4
-var dot_position: Vector2
-var is_moving := false
-var move_start: Vector2
-var move_end: Vector2
-var move_target := 0
-var move_t := 0.0
-var path: Array[int] = []
-var hover_node := -1
-
-const NODES := {
-	0: Vector2i(0, 0), 1: Vector2i(1, 0), 2: Vector2i(2, 0),
-	3: Vector2i(0, 1), 4: Vector2i(1, 1), 5: Vector2i(2, 1),
-	6: Vector2i(0, 2), 7: Vector2i(1, 2), 8: Vector2i(2, 2),
-}
-
-const EDGES := [
-	[0, 1], [1, 2], [3, 4], [4, 5], [6, 7], [7, 8],
-	[0, 3], [3, 6], [1, 4], [4, 7], [2, 5], [5, 8],
-]
-
-func _ready() -> void:
-	position = get_viewport_rect().size * 0.5 + Vector2(0, -128)
-	dot_position = isometric_grid(NODES[current_node])
-
-func _process(delta: float) -> void:
-	if not is_moving:
-		return
-
-	var distance := move_start.distance_to(move_end)
-	move_t += (MOVE_SPEED * delta) / distance
-
-	if move_t >= 1.0:
-		move_t = 1.0
-		is_moving = false
-		current_node = move_target
-		if path.size() > 0:
-			move_to(path.pop_front())
-
-	dot_position = move_start.lerp(move_end, move_t)
-	queue_redraw()
-
-func isometric_grid(cell: Vector2i) -> Vector2:
-	return Vector2((cell.x - cell.y) * TILE_W * 0.5, (cell.x + cell.y) * TILE_H * 0.5)
-
-func _draw() -> void:
-	for edge in EDGES:
-		var from: Vector2 = isometric_grid(NODES[edge[0]])
-		var to: Vector2 = isometric_grid(NODES[edge[1]])
-		draw_line(from, to, Color.BLACK, 6)
-
-	for id in NODES:
-		var p := isometric_grid(NODES[id])
-		draw_circle(p, 8.0, Color.WHITE)
-		if id == hover_node:
-			draw_arc(p, 16.0, 0.0, TAU, 48, Color(1, 1, 1, 0.5), 3.0)
-
-	draw_circle(dot_position, 16.0, Color.RED)
-
-func move_to(node_id: int) -> void:
-	if is_moving or node_id == current_node:
-		return
-
-	move_start = isometric_grid(NODES[current_node])
-	move_end = isometric_grid(NODES[node_id])
-	move_target = node_id
-	move_t = 0.0
-	is_moving = true
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion:
-		var new_hover := nearest_node(to_local(event.position))
-		if new_hover != hover_node:
-			hover_node = new_hover
-			queue_redraw()
-		return
-
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if is_moving:
-			return
-		var local := to_local(event.position)
-		var id := nearest_node(local)
-		if id == -1:
-			return
-		path = find_path(current_node, id)
-		if path.size() > 0:
-			move_to(path.pop_front())
-
-func nearest_node(local_pos: Vector2) -> int:
-	var best_id := -1
-	var best_dist := INF
-	for id in NODES:
-		var d := local_pos.distance_to(isometric_grid(NODES[id]))
-		if d < best_dist:
-			best_dist = d
-			best_id = id
-	return best_id if best_dist <= 30.0 else -1
-
-func neighbors_of(id: int) -> Array[int]:
-	var result: Array[int] = []
-	for edge in EDGES:
-		var a: int = edge[0]
-		var b: int = edge[1]
-		if a == id:
-			result.append(b)
-		elif b == id:
-			result.append(a)
-	return result
-
-func find_path(from_id: int, to_id: int) -> Array[int]:
-	var queue: Array[int] = [from_id]
-	var came_from := {from_id: -1}
-
-	while queue.size() > 0:
-		var current: int = queue.pop_front()
-		if current == to_id:
-			break
-		for n in neighbors_of(current):
-			if not came_from.has(n):
-				came_from[n] = current
-				queue.append(n)
-
-	if not came_from.has(to_id):
-		return []
-
-	var route: Array[int] = []
-	var step := to_id
-	while step != from_id:
-		route.append(step)
-		step = came_from[step]
-	route.reverse()
-	return route
-```
